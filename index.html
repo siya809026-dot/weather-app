@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather App</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+background:linear-gradient(135deg,#4facfe,#00f2fe);
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+padding:30px;
+}
+
+.container{
+width:100%;
+max-width:1100px;
+background:white;
+border-radius:20px;
+padding:30px;
+box-shadow:0 10px 25px rgba(0,0,0,.2);
+}
+
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+flex-wrap:wrap;
+gap:20px;
+margin-bottom:25px;
+}
+
+header h1{
+font-size:35px;
+color:#333;
+}
+
+.units{
+display:flex;
+gap:10px;
+align-items:center;
+}
+
+.units select{
+padding:10px;
+border-radius:8px;
+border:1px solid #ddd;
+font-size:16px;
+}
+
+.search-box{
+display:flex;
+gap:10px;
+margin-bottom:30px;
+}
+
+.search-box input{
+flex:1;
+padding:14px;
+font-size:18px;
+border-radius:10px;
+border:1px solid #ddd;
+outline:none;
+}
+
+.search-box button{
+padding:14px 30px;
+background:#2196f3;
+color:white;
+border:none;
+border-radius:10px;
+font-size:16px;
+cursor:pointer;
+}
+
+.search-box button:hover{
+background:#0b7dda;
+}
+
+.current-weather{
+text-align:center;
+padding:20px;
+}
+
+.current-weather h2{
+font-size:32px;
+margin-bottom:10px;
+}
+
+.current-weather h1{
+font-size:70px;
+margin:10px 0;
+}
+
+.current-weather p{
+font-size:22px;
+color:#555;
+}
+
+.details{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:20px;
+margin-top:35px;
+}
+
+.details .box{
+background:#f2f2f2;
+padding:20px;
+border-radius:15px;
+text-align:center;
+}
+
+.details h3{
+margin-bottom:10px;
+}
+
+.section-title{
+margin-top:40px;
+margin-bottom:15px;
+font-size:28px;
+}
+
+.forecast{
+display:flex;
+gap:15px;
+overflow-x:auto;
+padding-bottom:10px;
+}
+
+.card{
+min-width:130px;
+background:#2196f3;
+color:white;
+padding:18px;
+border-radius:15px;
+text-align:center;
+}
+
+.card h4{
+margin-bottom:10px;
+}
+
+.card p{
+margin:6px 0;
+}
+
+::-webkit-scrollbar{
+height:8px;
+}
+
+::-webkit-scrollbar-thumb{
+background:#888;
+border-radius:20px;
+}
+
+@media(max-width:900px){
+
+.details{
+grid-template-columns:repeat(2,1fr);
+}
+
+}
+
+@media(max-width:600px){
+
+header{
+flex-direction:column;
+}
+
+.search-box{
+flex-direction:column;
+}
+
+.details{
+grid-template-columns:1fr;
+}
+
+.current-weather h1{
+font-size:50px;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+
+<h1>🌤 Weather App</h1>
+
+<div class="units">
+
+<label>Temperature</label>
+
+<select id="unit">
+
+<option value="c">Celsius (°C)</option>
+
+<option value="f">Fahrenheit (°F)</option>
+
+</select>
+
+</div>
+
+</header>
+
+<div class="search-box">
+
+<input
+type="text"
+id="city"
+placeholder="Search for a city">
+
+<button id="searchBtn">
+Search
+</button>
+
+</div>
+
+<div class="current-weather">
+
+<h2 id="cityName">Search Any City</h2>
+
+<h1 id="temperature">--°C</h1>
+
+<p id="condition">Weather Condition</p>
+
+<div class="details">
+
+<div class="box">
+<h3>Feels Like</h3>
+<p id="feelsLike">--</p>
+</div>
+
+<div class="box">
+<h3>Humidity</h3>
+<p id="humidity">--</p>
+</div>
+
+<div class="box">
+<h3>Wind</h3>
+<p id="wind">--</p>
+</div>
+
+<div class="box">
+<h3>Precipitation</h3>
+<p id="rain">--</p>
+</div>
+
+</div>
+
+</div>
+
+<h2 class="section-title">7-Day Forecast</h2>
+
+<div
+id="dailyForecast"
+class="forecast">
+
+</div>
+
+<h2 class="section-title">
+
+24-Hour Forecast
+
+</h2>
+
+<div
+id="hourlyForecast"
+class="forecast">
+
+</div>
+
+</div>
+
+<script>
+  let currentWeather = null;
+
+const searchBtn = document.getElementById("searchBtn");
+const unitSelect = document.getElementById("unit");
+
+searchBtn.addEventListener("click", () => {
+    const city = document.getElementById("city").value.trim();
+
+    if (city === "") {
+        alert("Please enter a city name.");
+        return;
+    }
+
+    getWeather(city);
+});
+
+unitSelect.addEventListener("change", () => {
+    if (currentWeather) {
+        displayCurrentWeather(currentWeather);
+    }
+});
+
+async function getWeather(city) {
+
+    try {
+
+        // Geocoding API
+        const geoResponse = await fetch(
+            `https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=1`
+        );
+
+        const geoData = await geoResponse.json();
+
+        if (!geoData.results) {
+            alert("City not found.");
+            return;
+        }
+
+        const latitude = geoData.results[0].latitude;
+        const longitude = geoData.results[0].longitude;
+        const cityName = geoData.results[0].name;
+        const country = geoData.results[0].country;
+
+        // Weather API
+        const weatherResponse = await fetch(
+`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min&forecast_days=7&timezone=auto`
+        );
+
+        currentWeather = await weatherResponse.json();
+
+        currentWeather.city = cityName;
+        currentWeather.country = country;
+
+        displayCurrentWeather(currentWeather);
+
+        displayDailyForecast(currentWeather.daily);
+
+        displayHourlyForecast(currentWeather.hourly);
+
+    }
+
+    catch (error) {
+
+        alert("Something went wrong!");
+
+        console.log(error);
+
+    }
+
+}
+
+function displayCurrentWeather(data) {
+
+    const unit = unitSelect.value;
+
+    let temp = data.current.temperature_2m;
+    let feels = data.current.apparent_temperature;
+
+    if (unit === "f") {
+
+        temp = (temp * 9 / 5 + 32).toFixed(1);
+
+        feels = (feels * 9 / 5 + 32).toFixed(1);
+
+    }
+
+    document.getElementById("cityName").innerHTML =
+        `${data.city}, ${data.country}`;
+
+    document.getElementById("temperature").innerHTML =
+        unit === "c"
+            ? `${temp}°C`
+            : `${temp}°F`;
+
+    document.getElementById("feelsLike").innerHTML =
+        unit === "c"
+            ? `${feels}°C`
+            : `${feels}°F`;
+
+    document.getElementById("humidity").innerHTML =
+        data.current.relative_humidity_2m + "%";
+
+    document.getElementById("wind").innerHTML =
+        data.current.wind_speed_10m + " km/h";
+
+    document.getElementById("rain").innerHTML =
+        data.current.precipitation + " mm";
+
+    document.getElementById("condition").innerHTML =
+        getWeatherCondition(data.current.weather_code);
+
+}
+
+function getWeatherCondition(code){
+
+    if(code==0) return "☀️ Clear Sky";
+
+    if(code<=3) return "⛅ Partly Cloudy";
+
+    if(code<=48) return "☁️ Cloudy";
+
+    if(code<=67) return "🌧 Rain";
+
+    if(code<=77) return "❄ Snow";
+
+    if(code<=82) return "🌦 Showers";
+
+    if(code<=99) return "⛈ Thunderstorm";
+
+    return "Weather";
+
+}
+function displayDailyForecast(daily) {
+
+    const container = document.getElementById("dailyForecast");
+
+    container.innerHTML = "";
+
+    daily.time.forEach((day, index) => {
+
+        let maxTemp = daily.temperature_2m_max[index];
+        let minTemp = daily.temperature_2m_min[index];
+
+        if (unitSelect.value === "f") {
+            maxTemp = (maxTemp * 9 / 5 + 32).toFixed(1);
+            minTemp = (minTemp * 9 / 5 + 32).toFixed(1);
+        }
+
+        const date = new Date(day);
+
+        const weekday = date.toLocaleDateString("en-US", {
+            weekday: "short"
+        });
+
+        container.innerHTML += `
+            <div class="card">
+                <h4>${weekday}</h4>
+                <p>${day}</p>
+                <h3>${maxTemp}°</h3>
+                <p>Min: ${minTemp}°</p>
+            </div>
+        `;
+
+    });
+
+}
+
+function displayHourlyForecast(hourly) {
+
+    const container = document.getElementById("hourlyForecast");
+
+    container.innerHTML = "";
+
+    const now = new Date();
+
+    const currentHour = now.getHours();
+
+    for (let i = currentHour; i < currentHour + 24; i++) {
+
+        if (i >= hourly.time.length) break;
+
+        let temp = hourly.temperature_2m[i];
+
+        if (unitSelect.value === "f") {
+            temp = (temp * 9 / 5 + 32).toFixed(1);
+        }
+
+        const hour = hourly.time[i].split("T")[1];
+
+        container.innerHTML += `
+            <div class="card">
+                <h4>${hour}</h4>
+                <h3>${temp}°</h3>
+            </div>
+        `;
+    }
+
+}
+
+// Load default city
+getWeather("Delhi");
+
+</script>
+
+</body>
+</html>
